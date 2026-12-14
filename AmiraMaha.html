@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b18">
+  <meta name="description" content="Visitez le musée virtuel en 3D de l'histoire du football marocain : trophées, victoires, matchs nuls et défaites.">
+  <title>Les Lions de l'Atlas — Musée virtuel du football marocain</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101b18;
+      --panel: rgba(15, 27, 24, .93);
+      --panel-soft: rgba(15, 27, 24, .78);
+      --text: #f5f0e5;
+      --muted: #b6c0b9;
+      --green: #2e7658;
+      --red: #c94c43;
+      --gold: #d7ae69;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+    button { font: inherit; }
+    #museum { position: fixed; inset: 0; overflow: hidden; }
+    #world {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    .vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(6, 13, 11, .7), transparent 23%, transparent 65%, rgba(6, 13, 11, .72));
+    }
+    .topbar {
+      position: absolute;
+      z-index: 2;
+      inset: 0 0 auto;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 22px 30px;
+      pointer-events: none;
+    }
+    .identity { display: flex; align-items: center; gap: 13px; }
+    .crest {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border: 1px solid rgba(215, 174, 105, .8);
+      color: var(--gold);
+      font-size: 19px;
+      transform: rotate(45deg);
+    }
+    .crest span { transform: rotate(-45deg); }
+    .title-stack strong {
+      display: block;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 17px;
+      font-weight: 500;
+      letter-spacing: .02em;
+    }
+    .title-stack small {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .top-count {
+      padding: 9px 13px;
+      border: 1px solid rgba(245, 240, 229, .2);
+      background: var(--panel-soft);
+      color: #e8dfce;
+      font-size: 11px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .info-card {
+      position: absolute;
+      z-index: 2;
+      top: 50%;
+      left: clamp(18px, 5vw, 72px);
+      width: min(390px, calc(100vw - 36px));
+      max-height: min(67vh, 590px);
+      overflow: auto;
+      padding: 25px 26px 23px;
+      border: 1px solid rgba(215, 174, 105, .45);
+      background: var(--panel);
+      box-shadow: 0 18px 70px rgba(0, 0, 0, .35);
+      transform: translateY(-50%);
+      backdrop-filter: blur(12px);
+    }
+    .info-card::before {
+      position: absolute;
+      inset: 5px;
+      border: 1px solid rgba(245, 240, 229, .08);
+      content: "";
+      pointer-events: none;
+    }
+    .room-kind {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 14px;
+      color: var(--gold);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+    .room-kind::before { width: 19px; height: 1px; background: currentColor; content: ""; }
+    h1 {
+      margin: 0 0 11px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(28px, 4vw, 39px);
+      font-weight: 500;
+      letter-spacing: -.035em;
+      line-height: 1.08;
+    }
+    .room-era { margin: 0 0 15px; color: #d3b67d; font-size: 11px; letter-spacing: .08em; }
+    .room-description { margin: 0 0 18px; color: #d1d7d1; font-size: 13px; line-height: 1.65; }
+    .result-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .result-list li {
+      display: grid;
+      grid-template-columns: 63px 1fr;
+      gap: 11px;
+      padding: 9px 10px;
+      border-left: 2px solid var(--result-color, var(--gold));
+      background: rgba(255,255,255,.055);
+      color: #e9e9df;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .score { color: var(--result-color, var(--gold)); font-weight: 750; white-space: nowrap; }
+    .caption { margin: 15px 0 0; color: #9daaa1; font-size: 10px; line-height: 1.5; }
+    .category-bar {
+      position: absolute;
+      z-index: 2;
+      top: 88px;
+      left: 30px;
+      display: flex;
+      max-width: calc(100vw - 60px);
+      gap: 7px;
+      overflow-x: auto;
+      padding: 3px 1px 9px;
+      scrollbar-width: thin;
+    }
+    .category-button, .room-button, .move-button {
+      flex: 0 0 auto;
+      border: 1px solid rgba(245, 240, 229, .23);
+      background: rgba(15, 27, 24, .77);
+      color: #e9e9df;
+      cursor: pointer;
+      transition: background .18s, border-color .18s, transform .18s;
+    }
+    .category-button { padding: 9px 12px; font-size: 11px; }
+    .category-button:hover, .room-button:hover, .move-button:hover {
+      border-color: var(--gold);
+      background: rgba(46, 118, 88, .75);
+    }
+    .category-button[aria-pressed="true"], .room-button[aria-current="true"] {
+      border-color: var(--gold);
+      background: var(--green);
+      color: #fff;
+    }
+    .bottom-ui {
+      position: absolute;
+      z-index: 2;
+      right: 30px;
+      bottom: 24px;
+      left: 30px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 18px;
+      pointer-events: none;
+    }
+    .bottom-ui > * { pointer-events: auto; }
+    .movement { display: flex; align-items: center; gap: 8px; }
+    .move-button { width: 42px; height: 42px; font-size: 18px; }
+    .room-strip {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding: 2px 2px 8px;
+      scrollbar-color: rgba(215,174,105,.55) rgba(15,27,24,.7);
+    }
+    .room-button { min-width: 108px; padding: 9px 11px; text-align: left; }
+    .room-button small { display: block; margin-bottom: 4px; color: var(--gold); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; }
+    .room-button span { display: block; font-size: 11px; white-space: nowrap; }
+    .controls-hint {
+      max-width: 170px;
+      padding-bottom: 8px;
+      color: #d1d7d1;
+      font-size: 10px;
+      line-height: 1.5;
+      text-align: right;
+    }
+    .controls-hint strong { color: var(--gold); font-weight: 600; }
+    .notice {
+      position: absolute;
+      z-index: 3;
+      top: 50%;
+      left: 50%;
+      width: min(410px, calc(100% - 40px));
+      padding: 20px;
+      border: 1px solid var(--red);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+      text-align: center;
+      transform: translate(-50%, -50%);
+    }
+    .notice[hidden] { display: none; }
+    @media (max-width: 700px) {
+      .topbar { padding: 15px 17px; }
+      .title-stack strong { font-size: 14px; }
+      .title-stack small { font-size: 8px; }
+      .crest { width: 34px; height: 34px; font-size: 15px; }
+      .top-count { padding: 8px 9px; font-size: 9px; }
+      .category-bar { top: 72px; left: 17px; max-width: calc(100vw - 34px); }
+      .info-card {
+        top: auto;
+        right: 14px;
+        bottom: 113px;
+        left: 14px;
+        width: auto;
+        max-height: min(43vh, 380px);
+        padding: 16px 17px;
+        transform: none;
+      }
+      .room-kind { margin-bottom: 8px; font-size: 9px; }
+      h1 { margin-bottom: 6px; font-size: 27px; }
+      .room-era { margin-bottom: 9px; font-size: 10px; }
+      .room-description { margin-bottom: 10px; font-size: 12px; }
+      .result-list { gap: 5px; }
+      .result-list li { padding: 6px 8px; font-size: 11px; }
+      .caption { margin-top: 8px; }
+      .bottom-ui {
+        right: 13px;
+        bottom: 12px;
+        left: 13px;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 8px;
+      }
+      .move-button { width: 36px; height: 36px; }
+      .room-button { min-width: 92px; padding: 7px 9px; }
+      .controls-hint { display: none; }
+    }
+    @media (max-height: 680px) and (min-width: 701px) {
+      .info-card { max-height: 54vh; padding: 17px 19px; }
+      .room-description { margin-bottom: 10px; }
+      .category-bar { top: 74px; }
+      .bottom-ui { bottom: 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main id="museum" aria-label="Musée virtuel 3D du football marocain">
+    <canvas id="world" aria-label="Vue en trois dimensions des salles du musée"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <header class="topbar">
+      <div class="identity">
+        <div class="crest" aria-hidden="true"><span>★</span></div>
+        <div class="title-stack">
+          <strong>Les Lions de l’Atlas</strong>
+          <small>Musée du football marocain</small>
+        </div>
+      </div>
+      <div class="top-count" id="room-count">Salle 1 / 6</div>
+    </header>
+
+    <nav class="category-bar" aria-label="Filtrer les salles par thème">
+      <button class="category-button" data-filter="Toutes" aria-pressed="true">Tout le musée</button>
+      <button class="category-button" data-filter="Repères" aria-pressed="false">Repères</button>
+      <button class="category-button" data-filter="Trophées" aria-pressed="false">Trophées</button>
+      <button class="category-button" data-filter="Victoires" aria-pressed="false">Victoires</button>
+      <button class="category-button" data-filter="Matchs nuls" aria-pressed="false">Matchs nuls</button>
+      <button class="category-button" data-filter="Défaites" aria-pressed="false">Défaites</button>
+    </nav>
+
+    <section class="info-card" aria-live="polite" aria-labelledby="room-title">
+      <p class="room-kind" id="room-kind">Repères</p>
+      <h1 id="room-title">Les premiers pas</h1>
+      <p class="room-era" id="room-era"></p>
+      <p class="room-description" id="room-description"></p>
+      <ul class="result-list" id="result-list"></ul>
+      <p class="caption" id="room-caption"></p>
+    </section>
+
+    <div class="bottom-ui">
+      <div class="movement" aria-label="Changer de salle">
+        <button class="move-button" id="previous-room" aria-label="Salle précédente" title="Salle précédente">←</button>
+        <button class="move-button" id="next-room" aria-label="Salle suivante" title="Salle suivante">→</button>
+      </div>
+      <nav class="room-strip" id="room-strip" aria-label="Salles du musée"></nav>
+      <div class="controls-hint"><strong>Glisser</strong> pour regarder autour<br><strong>← →</strong> pour changer de salle</div>
+    </div>
+    <div class="notice" id="notice" role="status" hidden></div>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    (() => {
+      const galleries = [
+        {
+          kind: "Repères", title: "Les premiers pas", era: "1955 — 1970",
+          description: "La Fédération Royale Marocaine de Football est fondée en 1955. Après l’indépendance, la sélection dispute son premier match international reconnu en 1957, avant de découvrir la Coupe du monde en 1970.",
+          facts: [
+            ["1955", "Fondation de la Fédération Royale Marocaine de Football."],
+            ["3–3", "Premier match international reconnu : Maroc – Irak, à Beyrouth, en 1957."],
+            ["1970", "Première participation marocaine à une Coupe du monde ; nul 1–1 contre la Bulgarie."]
+          ],
+          note: "Le match contre l’Irak est disputé le 19 octobre 1957. Repères historiques, résultats sélectionnés.",
+          color: 0x347457
+        },
+        {
+          kind: "Trophées", title: "La consécration africaine", era: "1976 — 2021",
+          description: "En 1976, la sélection A remporte la Coupe d’Afrique des nations pour la première fois. Les titres du CHAN et de la sélection olympique témoignent aussi de la richesse du football marocain.",
+          facts: [
+            ["CAN 1976", "Premier sacre continental de l’équipe nationale A."],
+            ["Coupe arabe", "Champion en 2012 après un nul 1–1 contre la Libye, puis une victoire 3–1 aux tirs au but."],
+            ["CHAN", "Titres en 2018 (4–0 contre le Nigeria) et dans l’édition 2020 (2–0 contre le Mali), disputée en 2021."],
+            ["CAN U23", "Titre 2023 à domicile : victoire 2–1 après prolongation contre l’Égypte en finale."]
+          ],
+          note: "Le CHAN est réservé aux joueurs évoluant dans les championnats nationaux ; la CAN U23 concerne les moins de 23 ans.",
+          color: 0xa57935
+        },
+        {
+          kind: "Trophées", title: "La ferveur des clubs", era: "Les clubs marocains en Afrique",
+          description: "Le football marocain s’écrit aussi en club. Le Wydad et le Raja de Casablanca ont remporté plusieurs titres continentaux et porté les couleurs du pays à l’international.",
+          facts: [
+            ["WAC", "Ligue des champions de la CAF : 1992, 2017 et 2022."],
+            ["RCA", "Ligue des champions de la CAF : 1989, 1997 et 1999."],
+            ["2013", "Le Raja atteint la finale de la Coupe du monde des clubs."]
+          ],
+          note: "WAC : Wydad Athletic Club · RCA : Raja Club Athletic. Quelques titres continentaux marquants.",
+          color: 0x9b3732
+        },
+        {
+          kind: "Victoires", title: "Les victoires qui font date", era: "Du Mexique 1986 au Qatar 2022",
+          description: "En 1986, le Maroc termine premier de son groupe et devient la première sélection africaine à atteindre les huitièmes de finale. En 2022, les Lions signent un parcours historique jusqu’aux demi-finales.",
+          facts: [
+            ["3–1", "Maroc – Portugal · Coupe du monde 1986."],
+            ["2–0", "Maroc – Belgique · Coupe du monde 2022."],
+            ["2–1", "Maroc – Canada · Coupe du monde 2022."],
+            ["1–0", "Maroc – Portugal · quart de finale 2022, première équipe africaine en demi-finale."]
+          ],
+          note: "Résultats choisis parmi les matchs les plus marquants des Lions de l’Atlas.",
+          color: 0x347457
+        },
+        {
+          kind: "Matchs nuls", title: "Tenir tête aux géants", era: "1986 & Coupe du monde 2022",
+          description: "Les matchs nuls de la phase de groupes ont permis au Maroc de rester invaincu en 1986 et en 2022. En huitièmes de finale 2022, un nul contre l’Espagne a conduit à une séance de tirs au but.",
+          facts: [
+            ["0–0", "Maroc – Angleterre · phase de groupes, 1986."],
+            ["0–0", "Maroc – Pologne · phase de groupes, 1986."],
+            ["0–0", "Maroc – Croatie · premier match du groupe, 2022."],
+            ["0–0", "Maroc – Espagne · huitièmes en 2022, puis qualification aux tirs au but."]
+          ],
+          note: "Après le 0–0 contre l’Espagne, le Maroc gagne la séance 3–0. Les tirs au but départagent les équipes, mais le résultat du match reste un nul.",
+          color: 0x5683a0
+        },
+        {
+          kind: "Défaites", title: "Tomber, puis revenir", era: "Des finales aux demi-finales",
+          description: "Une histoire sportive comprend aussi des éliminations et des finales perdues. Ces revers rappellent les étapes difficiles qui précèdent souvent les grands retours.",
+          facts: [
+            ["0–1", "Maroc – Allemagne de l’Ouest · huitièmes de finale, 1986."],
+            ["1–2", "Maroc – Tunisie · finale de la CAN 2004."],
+            ["0–2", "Maroc – France · demi-finale de la Coupe du monde 2022."],
+            ["1–2", "Maroc – Croatie · match pour la troisième place, 2022."]
+          ],
+          note: "Résultats sélectionnés de la sélection masculine A ; le musée ne présente pas un bilan statistique complet.",
+          color: 0xc94c43
+        }
+      ];
+
+      const canvas = document.getElementById("world");
+      const notice = document.getElementById("notice");
+      const cardFields = {
+        kind: document.getElementById("room-kind"),
+        title: document.getElementById("room-title"),
+        era: document.getElementById("room-era"),
+        description: document.getElementById("room-description"),
+        list: document.getElementById("result-list"),
+        caption: document.getElementById("room-caption"),
+        count: document.getElementById("room-count"),
+        strip: document.getElementById("room-strip")
+      };
+      let selected = 0;
+      let filter = "Toutes";
+
+      function showGallery(index) {
+        selected = (index + galleries.length) % galleries.length;
+        const gallery = galleries[selected];
+        cardFields.kind.textContent = gallery.kind;
+        cardFields.title.textContent = gallery.title;
+        cardFields.era.textContent = gallery.era;
+        cardFields.description.textContent = gallery.description;
+        cardFields.caption.textContent = gallery.note;
+        cardFields.list.replaceChildren();
+        gallery.facts.forEach(([score, text]) => {
+          const item = document.createElement("li");
+          const label = document.createElement("span");
+          const detail = document.createElement("span");
+          label.className = "score";
+          label.textContent = score;
+          detail.textContent = text;
+          item.append(label, detail);
+          cardFields.list.append(item);
+        });
+        cardFields.count.textContent = `Salle ${selected + 1} / ${galleries.length}`;
+        cardFields.strip.querySelectorAll(".room-button").forEach((button, roomIndex) => {
+          if (roomIndex === selected) button.setAttribute("aria-current", "true");
+          else button.removeAttribute("aria-current");
+        });
+        if (typeof moveCamera === "function") moveCamera(selected);
+      }
+
+      function moveRelative(direction) {
+        const available = galleries
+          .map((gallery, index) => ({ gallery, index }))
+          .filter(({ gallery }) => filter === "Toutes" || gallery.kind === filter);
+        const currentPosition = available.findIndex(({ index }) => index === selected);
+        const nextPosition = (currentPosition + direction + available.length) % available.length;
+        showGallery(available[nextPosition].index);
+      }
+
+      galleries.forEach((gallery, index) => {
+        const button = document.createElement("button");
+        button.className = "room-button";
+        button.type = "button";
+        button.innerHTML = `<small>${gallery.kind}</small><span>${gallery.title}</span>`;
+        button.addEventListener("click", () => showGallery(index));
+        cardFields.strip.append(button);
+      });
+
+      document.querySelectorAll(".category-button").forEach(button => {
+        button.addEventListener("click", () => {
+          filter = button.dataset.filter;
+          document.querySelectorAll(".category-button").forEach(option => {
+            option.setAttribute("aria-pressed", String(option === button));
+          });
+          const firstMatch = galleries.findIndex(room => filter === "Toutes" || room.kind === filter);
+          if (firstMatch >= 0) showGallery(firstMatch);
+          cardFields.strip.querySelectorAll(".room-button").forEach((roomButton, index) => {
+            roomButton.hidden = filter !== "Toutes" && galleries[index].kind !== filter;
+          });
+        });
+      });
+      document.getElementById("previous-room").addEventListener("click", () => moveRelative(-1));
+      document.getElementById("next-room").addEventListener("click", () => moveRelative(1));
+      document.addEventListener("keydown", event => {
+        if (event.key === "ArrowRight") moveRelative(1);
+        if (event.key === "ArrowLeft") moveRelative(-1);
+      });
+
+      if (!window.THREE) {
+        notice.hidden = false;
+        notice.textContent = "Le moteur 3D n’a pas pu être chargé. Vérifiez votre connexion Internet puis rechargez cette page.";
+        return;
+      }
+
+      const THREE = window.THREE;
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x121d19);
+      scene.fog = new THREE.Fog(0x121d19, 17, 47);
+      const camera = new THREE.PerspectiveCamera(67, window.innerWidth / window.innerHeight, .1, 100);
+      camera.position.set(0, 1.65, 0);
+      const ambient = new THREE.HemisphereLight(0xd7e3dc, 0x211c16, 1.25);
+      scene.add(ambient);
+      const mainLight = new THREE.DirectionalLight(0xffe6bc, 2.3);
+      mainLight.position.set(4, 9, 3);
+      mainLight.castShadow = true;
+      mainLight.shadow.mapSize.set(1024, 1024);
+      scene.add(mainLight);
+      const fillLight = new THREE.PointLight(0x43866b, 1.2, 20);
+      fillLight.position.set(2, 4, -2);
+      scene.add(fillLight);
+
+      const roomLength = 14;
+      const roomWidth = 13;
+      const wallHeight = 7;
+      const halfWidth = roomWidth / 2;
+      const goldMaterial = new THREE.MeshStandardMaterial({ color: 0xc49b56, metalness: .68, roughness: .3 });
+      const plinthMaterial = new THREE.MeshStandardMaterial({ color: 0x1d3029, roughness: .67 });
+      const floorMaterials = galleries.map(g => new THREE.MeshStandardMaterial({ color: new THREE.Color(g.color).multiplyScalar(.42), roughness: .82 }));
+
+      function box(width, height, depth, material, x, y, z, castShadow) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = Boolean(castShadow);
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+        return mesh;
+      }
+
+      function wallAtX(x, zCenter, material) {
+        const doorWidth = 3.1;
+        const sideWidth = (roomWidth - doorWidth) / 2;
+        box(.28, wallHeight, sideWidth, material, x, wallHeight / 2, zCenter - (doorWidth + sideWidth) / 2);
+        box(.28, wallHeight, sideWidth, material, x, wallHeight / 2, zCenter + (doorWidth + sideWidth) / 2);
+        box(.28, wallHeight - 3.15, doorWidth, material, x, 3.15 + (wallHeight - 3.15) / 2, zCenter);
+      }
+
+      function makePanelTexture(gallery, index) {
+        const textureCanvas = document.createElement("canvas");
+        textureCanvas.width = 1024;
+        textureCanvas.height = 512;
+        const context = textureCanvas.getContext("2d");
+        context.fillStyle = "#13231e";
+        context.fillRect(0, 0, 1024, 512);
+        context.strokeStyle = "#c49b56";
+        context.lineWidth = 4;
+        context.strokeRect(18, 18, 988, 476);
+        context.fillStyle = "#d7ae69";
+        context.font = "700 24px Arial";
+        context.fillText(`SALLE 0${index + 1}  /  ${gallery.kind.toUpperCase()}`, 54, 82);
+        context.fillStyle = "#f5f0e5";
+        context.font = "48px Georgia";
+        const words = gallery.title.split(" ");
+        let line = "";
+        let y = 172;
+        for (const word of words) {
+          const next = line ? `${line} ${word}` : word;
+          if (context.measureText(next).width > 850) {
+            context.fillText(line, 54, y);
+            line = word;
+            y += 59;
+          } else line = next;
+        }
+        context.fillText(line, 54, y);
+        context.fillStyle = "#c2ccc4";
+        context.font = "24px Arial";
+        context.fillText(gallery.era, 56, 430);
+        const texture = new THREE.CanvasTexture(textureCanvas);
+        texture.encoding = THREE.sRGBEncoding;
+        return texture;
+      }
+
+      function makeTrophy(centerX, index) {
+        const z = -0.5;
+        box(2.4, .45, 2.2, plinthMaterial, centerX, .23, z, true);
+        box(1.9, .12, 1.7, goldMaterial, centerX, .52, z, true);
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(.13, .22, .76, 20), goldMaterial);
+        stem.position.set(centerX, 1.02, z);
+        stem.castShadow = true;
+        scene.add(stem);
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(.28, .5, .7, 24, 1, false), goldMaterial);
+        cup.position.set(centerX, 1.72, z);
+        cup.castShadow = true;
+        scene.add(cup);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(.3, .045, 8, 24), goldMaterial);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.set(centerX, 2.08, z);
+        scene.add(rim);
+        [-1, 1].forEach(side => {
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(.22, .045, 8, 20, Math.PI), goldMaterial);
+          handle.rotation.z = side === -1 ? Math.PI / 2 : -Math.PI / 2;
+          handle.position.set(centerX + side * .43, 1.75, z);
+          scene.add(handle);
+        });
+        const ball = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(.28, 1),
+          new THREE.MeshStandardMaterial({ color: index % 2 ? 0xf1eee2 : 0x982e31, roughness: .55 })
+        );
+        ball.position.set(centerX, 2.42, z);
+        ball.castShadow = true;
+        scene.add(ball);
+      }
+
+      galleries.forEach((gallery, index) => {
+        const centerX = index * roomLength;
+        const wallMaterial = new THREE.MeshStandardMaterial({ color: new THREE.Color(gallery.color).multiplyScalar(.55), roughness: .9 });
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomLength, roomWidth), floorMaterials[index]);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.set(centerX, 0, 0);
+        floor.receiveShadow = true;
+        scene.add(floor);
+        const ceiling = new THREE.Mesh(
+          new THREE.PlaneGeometry(roomLength, roomWidth),
+          new THREE.MeshStandardMaterial({ color: 0x1a2823, roughness: 1, side: THREE.DoubleSide })
+        );
+        ceiling.rotation.x = Math.PI / 2;
+        ceiling.position.set(centerX, wallHeight, 0);
+        scene.add(ceiling);
+        box(roomLength, .13, .18, goldMaterial, centerX, .07, -halfWidth + .18);
+        box(roomLength, .13, .18, goldMaterial, centerX, .07, halfWidth - .18);
+        box(.18, .13, roomWidth, goldMaterial, centerX - roomLength / 2 + .12, .07, 0);
+        box(.18, .13, roomWidth, goldMaterial, centerX + roomLength / 2 - .12, .07, 0);
+        box(roomLength, wallHeight, .28, wallMaterial, centerX, wallHeight / 2, -halfWidth);
+        box(roomLength, wallHeight, .28, wallMaterial, centerX, wallHeight / 2, halfWidth);
+        wallAtX(centerX - roomLength / 2, 0, wallMaterial);
+        wallAtX(centerX + roomLength / 2, 0, wallMaterial);
+        const panel = new THREE.Mesh(
+          new THREE.PlaneGeometry(5.3, 2.65),
+          new THREE.MeshBasicMaterial({ map: makePanelTexture(gallery, index), side: THREE.DoubleSide })
+        );
+        panel.rotation.y = -Math.PI / 2;
+        panel.position.set(centerX + roomLength / 2 - .2, 4.4, 0);
+        scene.add(panel);
+        makeTrophy(centerX + 2.2, index);
+        for (let lightIndex = 0; lightIndex < 3; lightIndex++) {
+          const ceilingLight = new THREE.PointLight(0xffdca4, 1.2, 8);
+          ceilingLight.position.set(centerX - 3.7 + lightIndex * 3.7, 6.25, 0);
+          scene.add(ceilingLight);
+          const lamp = new THREE.Mesh(
+            new THREE.SphereGeometry(.09, 12, 8),
+            new THREE.MeshBasicMaterial({ color: 0xffe2ad })
+          );
+          lamp.position.copy(ceilingLight.position);
+          scene.add(lamp);
+        }
+      });
+
+      let targetX = 0;
+      let cameraYaw = 0;
+      let targetYaw = 0;
+      let dragX = null;
+      function moveCamera(index) {
+        targetX = index * roomLength;
+        targetYaw = 0;
+      }
+      canvas.addEventListener("pointerdown", event => {
+        dragX = event.clientX;
+        canvas.setPointerCapture(event.pointerId);
+      });
+      canvas.addEventListener("pointermove", event => {
+        if (dragX === null) return;
+        const delta = event.clientX - dragX;
+        targetYaw -= delta * .004;
+        dragX = event.clientX;
+      });
+      canvas.addEventListener("pointerup", () => { dragX = null; });
+      canvas.addEventListener("pointercancel", () => { dragX = null; });
+
+      function resize() {
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        renderer.setSize(width, height);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      }
+      window.addEventListener("resize", resize);
+      function render() {
+        requestAnimationFrame(render);
+        camera.position.x += (targetX - camera.position.x) * .075;
+        cameraYaw += (targetYaw - cameraYaw) * .12;
+        camera.position.y = 1.65;
+        camera.position.z = 0;
+        camera.rotation.set(0, cameraYaw, 0);
+        camera.lookAt(
+          camera.position.x + Math.cos(cameraYaw),
+          1.65,
+          -Math.sin(cameraYaw)
+        );
+        renderer.render(scene, camera);
+      }
+      showGallery(0);
+      render();
+    })();
+  </script>
+</body>
+</html>
